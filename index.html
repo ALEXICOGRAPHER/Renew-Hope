@@ -1,0 +1,487 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>T-RHGM | The Renewed Hope Grassroot's Movement</title>
+    <!-- Frameworks -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script defer src="https://unpkg.com/alpinejs@3.x.x/dist/cdn.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: { rhgnGreen: '#008751', rhgnRed: '#E62020', rhgnBlue: '#00529B', rhgnDarkBlue: '#002E57' }
+                }
+            }
+        }
+    </script>
+    <style>
+        [x-cloak] { display: none !important; }
+        .page-enter { animation: fadeIn 0.4s ease-out; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; } }
+        .card-design { border-left: 12px solid #008751; border-right: 12px solid #00529B; background: white; position: relative; }
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+        .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+        .snap-slider { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; gap: 1.5rem; padding-bottom: 1rem; }
+        .snap-card { flex: 0 0 85%; scroll-snap-align: center; cursor: pointer; }
+        @media (min-width: 768px) { .snap-card { flex: 0 0 30%; } }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-900 font-sans" x-data="siteController()" x-init="initData()">
+
+    <!-- 🔍 MODAL: FULL ARTICLE READER -->
+    <div x-show="selectedArticle" x-cloak class="fixed inset-0 z-[200] bg-white overflow-y-auto page-enter">
+        <div class="max-w-4xl mx-auto px-6 py-20 relative">
+            <button @click="selectedArticle = null" class="fixed top-6 right-6 bg-rhgnRed text-white w-12 h-12 rounded-full text-2xl shadow-xl z-[210] hover:scale-110 transition">&times;</button>
+            <template x-if="selectedArticle">
+                <div>
+                    <span class="text-rhgnRed font-black uppercase text-xs tracking-widest">Full Article Draft</span>
+                    <h2 class="text-4xl md:text-6xl font-black text-rhgnBlue mt-4 mb-8 leading-tight uppercase" x-text="selectedArticle.title"></h2>
+                    <img :src="selectedArticle.image" class="w-full h-[400px] object-cover rounded-[3rem] mb-10 shadow-2xl">
+                    <div class="prose prose-xl text-slate-700 leading-relaxed whitespace-pre-wrap text-justify border-l-8 border-rhgnGreen pl-8 font-medium" x-text="selectedArticle.content"></div>
+                </div>
+            </template>
+        </div>
+    </div>
+
+    <!-- 🖼️ MODAL: MEDIA VIEWER -->
+    <div x-show="lightboxMedia" x-cloak class="fixed inset-0 z-[110] bg-black/95 flex items-center justify-center p-4" @click="lightboxMedia = null">
+        <template x-if="lightboxMedia">
+            <div class="max-w-full max-h-full">
+                <img x-show="lightboxMedia.type === 'image'" :src="lightboxMedia.url" class="max-w-full max-h-[90vh] rounded-xl shadow-2xl border border-white/10">
+                <video x-show="lightboxMedia.type === 'video'" :src="lightboxMedia.url" controls autoplay class="max-w-full max-h-[90vh] rounded-xl"></video>
+            </div>
+        </template>
+    </div>
+
+    <!-- 🌐 NAVIGATION -->
+    <nav class="fixed w-full z-50 bg-white/95 backdrop-blur-md border-b border-slate-200 h-20 flex items-center shadow-sm">
+        <div class="max-w-7xl mx-auto px-6 w-full flex justify-between items-center">
+            <div class="flex items-center space-x-3 cursor-pointer" @click="currentPage = 'home'">
+                <div class="w-14 h-14 bg-slate-100 rounded-full flex items-center justify-center overflow-hidden border">
+                    <img x-show="siteLogo" :src="siteLogo" class="w-full h-full object-contain">
+                    <i x-show="!siteLogo" class="fa-solid fa-flag-checkered text-slate-300 text-xl"></i>
+                </div>
+                <div class="flex flex-col">
+                    <h1 class="font-black text-lg tracking-tighter uppercase leading-none">The Renewed Hope</h1>
+                    <p class="text-[9px] font-bold text-rhgnBlue uppercase tracking-[0.2em] leading-none">Grassroot's Movement</p>
+                </div>
+            </div>
+
+            <div class="relative" x-data="{ open: false }">
+                <button @click="open = !open" class="bg-rhgnBlue text-white px-5 py-2 rounded-xl font-bold flex items-center gap-2 hover:bg-rhgnGreen transition uppercase text-xs">
+                    <span x-text="currentPage === 'home' ? 'HOME PAGE' : currentPage.toUpperCase().replace('-', ' ')"></span> <i class="fa-solid fa-bars-staggered"></i>
+                </button>
+                <div x-show="open" @click.outside="open = false" x-cloak class="absolute right-0 mt-4 w-72 bg-white rounded-2xl shadow-2xl border py-4 z-50 overflow-hidden">
+                    <template x-for="page in menuItems" :key="page.id">
+                        <button @click="currentPage = page.id; open = false; window.scrollTo(0,0)" class="w-full text-left px-6 py-3 hover:bg-slate-50 flex items-center space-x-4 transition border-b border-slate-50 last:border-0">
+                            <i :class="page.icon + ' text-rhgnRed w-5 text-center'"></i>
+                            <span class="font-bold text-sm text-slate-700" x-text="page.title"></span>
+                        </button>
+                    </template>
+                </div>
+            </div>
+        </div>
+    </nav>
+
+    <!-- 🏠 1. HOME PAGE -->
+    <main x-show="currentPage === 'home'" class="page-enter pt-20">
+        <header class="py-24 px-6 text-center bg-white border-b">
+            <div class="w-32 h-32 mx-auto mb-6 bg-slate-50 rounded-[2.5rem] flex items-center justify-center border-2 border-dashed border-slate-200 overflow-hidden">
+                <img x-show="siteLogo" :src="siteLogo" class="w-full h-full object-contain p-2">
+                <i x-show="!siteLogo" class="fa-solid fa-plus text-slate-300 text-3xl"></i>
+            </div>
+            <h1 class="text-6xl md:text-8xl font-black text-rhgnBlue mb-4 leading-none uppercase tracking-tighter">Renewed <span class="text-rhgnGreen italic">Hope.</span></h1>
+            
+            <!-- LIVE COUNTER -->
+            <div class="flex justify-center items-center gap-6 mb-10">
+                <div class="text-center"><p class="text-5xl font-black text-rhgnRed" x-text="memberCount.toLocaleString()"></p><p class="text-[10px] font-black uppercase tracking-widest text-slate-400">Verified Registrations</p></div>
+                <div class="w-px h-12 bg-slate-200"></div>
+                <div class="text-center"><p class="text-5xl font-black text-rhgnGreen">774</p><p class="text-[10px] font-black uppercase tracking-widest text-slate-400">LGA Indicators Covered</p></div>
+            </div>
+
+            <button @click="currentPage = 'membership'" class="bg-rhgnBlue text-white px-10 py-5 rounded-2xl font-bold shadow-2xl hover:scale-105 transition">MEMBERSHIP REGISTRATION</button>
+        </header>
+
+        <!-- Foundation Section -->
+        <section class="max-w-6xl mx-auto px-6 py-24 grid md:grid-cols-2 gap-16 items-start border-b">
+            <div>
+                <h2 class="text-rhgnRed font-black uppercase text-xs tracking-[0.4em] mb-4 underline decoration-rhgnGreen">Introduction</h2>
+                <h3 class="text-4xl font-black text-rhgnBlue mb-8 italic">The Renewed Hope Grassroot's Movement</h3>
+                <p class="text-slate-600 leading-relaxed font-medium text-justify mb-8 italic">"T-RHGM is a structured nationwide mobilization effort designed to link the vision of national prosperity directly to the 774 LGAs. We are the digital bridge for every ward."</p>
+                <div class="space-y-6">
+                    <div class="p-8 bg-green-50 rounded-[2.5rem] border-l-8 border-rhgnGreen"><h4 class="font-black text-rhgnGreen text-sm uppercase mb-2">Our Mission</h4><p class="text-sm font-bold text-slate-700 leading-relaxed">To organize and empower Nigerians for national development through inclusive grassroots enlightenment and professional mobilization.</p></div>
+                    <div class="p-8 bg-blue-50 rounded-[2.5rem] border-l-8 border-rhgnBlue"><h4 class="font-black text-rhgnBlue text-sm uppercase mb-2">Our Vision</h4><p class="text-sm font-bold text-slate-700 leading-relaxed">To be the primary digital infrastructure for democratic enlightenment and citizen mobilization in the Federal Republic of Nigeria.</p></div>
+                </div>
+            </div>
+            <div class="bg-rhgnDarkBlue text-white p-10 rounded-[3.5rem] shadow-2xl border-t-4 border-rhgnRed">
+                <h4 class="text-rhgnGreen font-black uppercase text-xs mb-4">Executive Summary</h4>
+                <p class="text-sm leading-relaxed opacity-90 text-justify font-medium mb-10 italic">RHGN leverages advanced digital identity management to ensure every member is correctly linked to their Ward and LGA. Our structure facilitates real-time communication and localized social intervention across all 36 States and the FCT, ensuring transparent governance.</p>
+                <div class="grid grid-cols-2 gap-6 pt-10 border-t border-white/10 text-center">
+                    <div><p class="text-2xl font-black text-rhgnGreen">37</p><p class="text-[9px] uppercase font-bold text-slate-500">State Indicators</p></div>
+                    <div><p class="text-2xl font-black text-rhgnRed">100%</p><p class="text-[9px] uppercase font-bold text-slate-500">Verified Sync</p></div>
+                </div>
+            </div>
+        </section>
+
+        <!-- AUTOMATIC HOME SLIDERS (SYNCED TO ADMIN) -->
+        <section class="py-20 bg-white space-y-24">
+            <div class="max-w-7xl mx-auto px-6">
+                <div class="flex justify-between items-end mb-8">
+                    <h2 class="text-2xl font-black text-rhgnBlue uppercase italic border-l-4 border-rhgnRed pl-3">Media Center</h2>
+                    <button @click="currentPage = 'news'" class="text-xs font-black text-rhgnRed uppercase underline">View All</button>
+                </div>
+                <div class="snap-slider no-scrollbar">
+                    <template x-for="post in news" :key="post.id">
+                        <div class="snap-card bg-slate-50 rounded-[2rem] overflow-hidden border shadow-sm" @click="selectedArticle = post">
+                            <img :src="post.image" class="w-full h-56 object-cover object-center">
+                            <div class="p-6"><h4 class="font-black text-lg text-rhgnBlue line-clamp-2 uppercase" x-text="post.title"></h4></div>
+                        </div>
+                    </template>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <!-- 📰 2. MEDIA CENTER SECTION -->
+    <section x-show="currentPage === 'news'" class="page-enter pt-32 pb-20 max-w-7xl mx-auto px-6" x-cloak>
+        <h2 class="text-4xl font-black text-rhgnBlue uppercase italic mb-12 text-center">Media Center <span class="text-rhgnRed">& Updates</span></h2>
+        <div class="grid md:grid-cols-3 gap-8">
+            <template x-for="post in news" :key="post.id">
+                <div class="bg-white rounded-[2.5rem] overflow-hidden border shadow-lg cursor-pointer hover:scale-[1.02] transition" @click="selectedArticle = post">
+                    <img :src="post.image" class="w-full h-64 object-cover">
+                    <div class="p-8">
+                        <h4 class="font-black text-xl text-rhgnBlue uppercase mb-4" x-text="post.title"></h4>
+                        <p class="text-slate-500 text-sm line-clamp-3 font-medium mb-4" x-text="post.content"></p>
+                        <span class="text-rhgnRed font-black text-xs uppercase tracking-widest">Read Article →</span>
+                    </div>
+                </div>
+            </template>
+        </div>
+    </section>
+
+    <!-- 👥 3. COUNCIL GALLERY SECTION -->
+    <section x-show="currentPage === 'executives'" class="page-enter pt-32 pb-20 max-w-7xl mx-auto px-6" x-cloak>
+        <h2 class="text-4xl font-black text-rhgnBlue uppercase italic mb-12 text-center">Council <span class="text-rhgnGreen">Gallery</span></h2>
+        <div class="grid grid-cols-2 md:grid-cols-4 gap-8">
+            <template x-for="item in executives" :key="item.id">
+                <div class="bg-white p-4 rounded-[3rem] border text-center shadow-md hover:shadow-xl transition cursor-pointer" @click="openMedia(item)">
+                    <div class="w-full aspect-square rounded-[2.5rem] overflow-hidden mb-6 shadow-inner border">
+                        <img :src="item.image" class="w-full h-full object-cover">
+                    </div>
+                    <h4 class="font-black text-rhgnBlue uppercase text-sm mb-1" x-text="item.name"></h4>
+                    <p class="text-[9px] font-bold text-rhgnGreen uppercase tracking-widest">Council Member</p>
+                </div>
+            </template>
+        </div>
+    </section>
+
+    <!-- 📸 4. MEDIA ALBUM SECTION -->
+    <section x-show="currentPage === 'photos'" class="page-enter pt-32 pb-20 max-w-7xl mx-auto px-6" x-cloak>
+        <h2 class="text-4xl font-black text-rhgnBlue uppercase italic mb-12 text-center">Media <span class="text-rhgnRed">Album</span></h2>
+        <div class="columns-2 md:columns-4 gap-6 space-y-6">
+            <template x-for="item in photos" :key="item.id">
+                <div class="break-inside-avoid bg-white p-3 rounded-3xl border shadow-sm cursor-pointer hover:opacity-90 transition" @click="openMedia(item)">
+                    <div class="relative">
+                        <img :src="item.image" class="w-full rounded-2xl">
+                        <div x-show="item.type === 'video'" class="absolute inset-0 flex items-center justify-center">
+                            <i class="fa-solid fa-circle-play text-white text-4xl opacity-80"></i>
+                        </div>
+                    </div>
+                    <p class="mt-3 text-[10px] font-black text-slate-400 uppercase text-center" x-text="item.name"></p>
+                </div>
+            </template>
+        </div>
+    </section>
+
+    <!-- 🗳️ 5. VOTERS HUB -->
+    <section x-show="currentPage === 'voter'" class="page-enter pt-32 pb-20 max-w-7xl mx-auto px-6" x-cloak>
+        <h2 class="text-4xl font-black text-rhgnBlue uppercase italic text-center mb-4 underline decoration-rhgnRed underline-offset-8">Voter Education Hub</h2>
+        <p class="text-center text-slate-500 font-bold mb-16 uppercase text-xs tracking-widest">Empowering the 774 LGAs through Democratic Literacy</p>
+        
+        <div class="grid md:grid-cols-3 gap-8">
+            <div class="bg-white p-10 rounded-[3rem] shadow-xl border-b-8 border-rhgnGreen">
+                <i class="fa-solid fa-id-card text-4xl mb-4 text-rhgnGreen"></i>
+                <h4 class="font-black text-xl mb-4 uppercase">PVC Registration</h4>
+                <p class="text-sm font-bold text-slate-500 mb-6 italic leading-relaxed text-justify">Official INEC portal access for new Permanent Voter Card (PVC) registration or card transfer.</p>
+                <a href="https://cvr.inecnigeria.org" target="_blank" class="bg-rhgnGreen text-white px-6 py-3 rounded-xl text-[10px] font-black uppercase inline-block">INEC CVR PORTAL →</a>
+            </div>
+            <div class="bg-white p-10 rounded-[3rem] shadow-xl border-b-8 border-rhgnRed">
+                <i class="fa-solid fa-location-crosshairs text-4xl mb-4 text-rhgnRed"></i>
+                <h4 class="font-black text-xl mb-4 uppercase">Unit Finder</h4>
+                <p class="text-sm font-bold text-slate-500 mb-6 italic leading-relaxed text-justify">Find your voting center within any of the 774 LGAs. Locate your exact polling point.</p>
+                <button class="bg-rhgnRed text-white px-6 py-3 rounded-xl text-[10px] font-black uppercase">Locate My Unit</button>
+            </div>
+            <div class="bg-white p-10 rounded-[3rem] shadow-xl border-b-8 border-rhgnBlue">
+                <i class="fa-solid fa-shield-halved text-4xl mb-4 text-rhgnBlue"></i>
+                <h4 class="font-black text-xl mb-4 uppercase">Electoral Rights</h4>
+                <p class="text-sm font-bold text-slate-500 mb-6 italic leading-relaxed text-justify">Understand your legal rights under the 2022 Electoral Act. Protect your vote.</p>
+                <button class="bg-rhgnBlue text-white px-6 py-3 rounded-xl text-[10px] font-black uppercase">Download Guide</button>
+            </div>
+        </div>
+    </section>
+
+    <!-- 💳 6. MEMBERSHIP REGISTRATION -->
+    <section x-show="currentPage === 'membership'" class="page-enter pt-32 pb-20 max-w-5xl mx-auto px-6" x-cloak>
+        <div class="bg-white rounded-[3rem] shadow-2xl border-t-8 border-rhgnBlue p-10 md:p-14">
+            <div x-show="!formSubmitted">
+                <h2 class="text-4xl font-black text-rhgnBlue mb-2 italic uppercase text-center tracking-tighter">Membership Registration</h2>
+                <p class="text-xs font-bold text-rhgnRed uppercase tracking-widest mb-10 border-b pb-4 border-slate-100 italic text-center">Google Drive External Storage Connected</p>
+                
+                <form action="https://docs.google.com/forms/d/e/1FAIpQLScJsl4mpRm4-B0Qj6taYI5QUR2s2twsoTqAi6SAvWG92SeDHg/formResponse" 
+                      method="POST" target="hidden_iframe" onsubmit="window.handleRegistration()"
+                      class="grid md:grid-cols-2 gap-8">
+                    
+                    <div class="space-y-6">
+                        <input type="text" name="entry.469562135" x-model="formData.name" placeholder="Full Name" class="w-full p-4 bg-slate-50 border rounded-xl font-bold" required>
+                        <input type="tel" name="entry.220840356" x-model="formData.phone" placeholder="Contact Number" class="w-full p-4 bg-slate-50 border rounded-xl font-bold" required>
+                        <input type="email" name="entry.1126110955" x-model="formData.email" placeholder="Email Address" class="w-full p-4 bg-slate-50 border rounded-xl font-bold" required>
+                        <input type="text" name="entry.1917876800" x-model="formData.address" placeholder="Resident Address" class="w-full p-4 bg-slate-50 border rounded-xl font-bold" required>
+                    </div>
+                    
+                    <div class="space-y-6">
+                        <select name="entry.1480492469" x-model="selectedState" @change="updateLGAs" class="w-full p-4 bg-slate-50 border rounded-xl font-bold text-sm uppercase" required>
+                            <option value="">State of Origin</option>
+                            <template x-for="state in Object.keys(locations)" :key="state"><option :value="state" x-text="state"></option></template>
+                        </select>
+                        <select name="entry.1611439417" x-model="formData.lga" class="w-full p-4 bg-slate-50 border rounded-xl font-bold text-sm uppercase" required>
+                            <option value="">Select LGA</option>
+                            <template x-for="lga in lgas" :key="lga"><option :value="lga" x-text="lga"></option></template>
+                        </select>
+                        <div class="flex flex-col"><label class="text-[10px] font-black uppercase text-slate-400 ml-1">Date of Birth</label><input type="date" name="entry.299011034" x-model="formData.dob" class="w-full p-4 bg-slate-50 border rounded-xl font-bold" required></div>
+                        <div class="flex flex-col"><label class="text-[10px] font-black uppercase text-slate-400 ml-1">Profile Photo</label><input type="file" id="memberPhoto" @change="handleFileUpload" class="text-xs font-black uppercase" required></div>
+                    </div>
+                    
+                    <button type="submit" class="md:col-span-2 bg-rhgnBlue text-white py-5 rounded-2xl font-black text-xl hover:bg-rhgnGreen transition shadow-2xl">REGISTER & GENERATE HD CARD</button>
+                </form>
+                <iframe name="hidden_iframe" id="hidden_iframe" style="display:none;"></iframe>
+            </div>
+
+            <!-- HD MEMBERSHIP CARD -->
+            <div x-show="formSubmitted" class="flex flex-col items-center py-10 page-enter">
+                <div id="membershipCard" class="w-[500px] h-[300px] card-design shadow-2xl rounded-2xl p-8 flex gap-8">
+                    <div class="absolute top-4 right-4 w-12 h-12 overflow-hidden z-20">
+                        <img x-show="siteLogo" :src="siteLogo" class="w-full h-full object-contain">
+                    </div>
+                    
+                    <div class="flex flex-col items-center gap-5 mt-6">
+                        <div class="w-32 h-32 rounded-3xl border-4 border-slate-50 overflow-hidden shadow-xl bg-slate-100"><img :src="photoPreview" class="w-full h-full object-cover"></div>
+                        <img :src="qrCodeUrl" crossorigin="anonymous" class="w-20 h-20 p-1.5 border-2 rounded-xl bg-white shadow-sm">
+                    </div>
+                    <div class="flex-1 flex flex-col mt-6 text-center">
+                        <div class="border-b pb-2 mb-4">
+                            <h3 class="text-rhgnBlue font-black text-2xl leading-none uppercase italic tracking-tighter">Renewed Hope</h3>
+                            <p class="text-[8px] font-bold text-rhgnRed tracking-[0.4em] uppercase">Grassroot's Movement</p>
+                        </div>
+                        <div class="space-y-4">
+                            <div><p class="text-[8px] font-black text-slate-400 uppercase leading-none mb-1 text-center">Full Member Name</p><p class="text-xl font-black text-slate-800 uppercase leading-none" x-text="formData.name"></p></div>
+                            <div class="flex justify-between"><div><p class="text-[8px] font-black text-slate-400 uppercase leading-none mb-1 text-left">State</p><p class="text-[12px] font-black text-rhgnGreen uppercase text-left" x-text="selectedState"></p></div><div><p class="text-[8px] font-black text-slate-400 uppercase leading-none mb-1 text-right">LGA</p><p class="text-[12px] font-black text-rhgnGreen uppercase text-right" x-text="formData.lga"></p></div></div>
+                        </div>
+                        <div class="mt-auto pt-4 flex justify-between border-t border-slate-100"><div><p class="text-[7px] font-black text-slate-300 uppercase leading-none">Verified Network ID</p><p class="text-[14px] font-mono font-black text-rhgnBlue" x-text="memberId"></p></div><p class="text-[7px] font-black opacity-20 uppercase tracking-widest italic">Unity & Progress</p></div>
+                    </div>
+                </div>
+                <button @click="downloadCard" class="mt-12 bg-rhgnGreen text-white px-12 py-5 rounded-full font-black text-xl shadow-2xl hover:bg-rhgnBlue transition"><i class="fa-solid fa-cloud-arrow-down mr-3"></i> DOWNLOAD HD IDENTITY CARD</button>
+            </div>
+        </div>
+    </section>
+
+    <!-- 💰 7. DONATION SECTION -->
+    <section x-show="currentPage === 'donate'" class="page-enter pt-32 pb-20 max-w-4xl mx-auto px-6 text-center" x-cloak>
+        <h2 class="text-5xl font-black text-rhgnBlue italic mb-4 uppercase tracking-tighter">Support the Movement</h2>
+        <p class="text-slate-500 font-bold mb-12 uppercase text-xs tracking-[0.3em]">Fueling progress across 774 Local Governments</p>
+        <div class="grid grid-cols-2 md:grid-cols-4 gap-4 mb-10">
+            <template x-for="amt in ['₦2,000', '₦10,000', '₦25,000', '₦50,000']"><button class="bg-white border-2 border-rhgnGreen p-6 rounded-3xl font-black text-rhgnGreen text-xl hover:bg-rhgnGreen hover:text-white transition shadow-sm" x-text="amt"></button></template>
+        </div>
+        <div class="bg-white p-10 rounded-[3rem] border shadow-2xl"><input type="number" placeholder="Enter Custom Amount (₦)" class="w-full p-6 bg-slate-50 border-2 border-slate-100 rounded-2xl mb-8 outline-none font-black text-3xl text-center"><button class="w-full bg-rhgnBlue text-white py-6 rounded-2xl font-black text-2xl shadow-xl hover:bg-rhgnGreen transition uppercase">Sustain The Mission</button></div>
+    </section>
+
+    <!-- 📞 8. CONTACT US SECTION -->
+    <section x-show="currentPage === 'contact'" class="page-enter pt-32 pb-20 max-w-6xl mx-auto px-6" x-cloak>
+        <h2 class="text-4xl font-black text-rhgnBlue uppercase italic mb-12 text-center">Contact <span class="text-rhgnRed">HQ</span></h2>
+        <div class="grid md:grid-cols-2 gap-16">
+            <div class="space-y-8">
+                <div class="flex gap-6 items-start">
+                    <div class="w-16 h-16 bg-rhgnBlue rounded-2xl flex items-center justify-center text-white text-2xl shrink-0"><i class="fa-solid fa-location-dot"></i></div>
+                    <div><h4 class="font-black uppercase text-rhgnBlue">National Secretariat</h4><p class="text-slate-500 font-medium">Plot 442, Grassroot's Plaza,<br>Central Business District, Abuja, FCT.</p></div>
+                </div>
+                <div class="flex gap-6 items-start">
+                    <div class="w-16 h-16 bg-rhgnGreen rounded-2xl flex items-center justify-center text-white text-2xl shrink-0"><i class="fa-solid fa-phone"></i></div>
+                    <div><h4 class="font-black uppercase text-rhgnGreen">Hotline</h4><p class="text-slate-500 font-medium">+234 (0) 800-RENEWED-HOPE<br>Available 24/7 for LGA Inquiries</p></div>
+                </div>
+                <div class="flex gap-6 items-start">
+                    <div class="w-16 h-16 bg-rhgnRed rounded-2xl flex items-center justify-center text-white text-2xl shrink-0"><i class="fa-solid fa-envelope"></i></div>
+                    <div><h4 class="font-black uppercase text-rhgnRed">Email Address</h4><p class="text-slate-500 font-medium">info@t-rhgm.org.ng<br>support@t-rhgm.org.ng</p></div>
+                </div>
+            </div>
+            <div class="bg-white p-10 rounded-[3rem] border shadow-xl">
+                <form class="space-y-4">
+                    <input type="text" placeholder="Your Name" class="w-full p-4 bg-slate-50 border rounded-xl font-bold">
+                    <input type="email" placeholder="Your Email" class="w-full p-4 bg-slate-50 border rounded-xl font-bold">
+                    <textarea placeholder="Message from your Ward/LGA" rows="4" class="w-full p-4 bg-slate-50 border rounded-xl font-bold"></textarea>
+                    <button class="w-full bg-rhgnDarkBlue text-white py-4 rounded-xl font-black uppercase tracking-widest">Send Message</button>
+                </form>
+            </div>
+        </div>
+    </section>
+
+    <!-- 🔐 9. ADMIN PORTAL -->
+    <section x-show="currentPage === 'admin'" class="page-enter pt-32 pb-20 max-w-6xl mx-auto px-6" x-cloak>
+        <div class="bg-slate-900 text-white p-12 rounded-[4rem] shadow-2xl">
+            <h2 class="text-3xl font-black mb-12 italic text-rhgnGreen border-b border-white/10 pb-6 uppercase tracking-widest">Master Portal Admin</h2>
+            <div class="grid lg:grid-cols-2 gap-16">
+                <div class="space-y-8">
+                    <div class="p-6 bg-white/5 rounded-3xl border border-white/10 text-center"><h3 class="font-black text-rhgnBlue uppercase text-[10px] mb-4 underline decoration-rhgnRed">Global Branding: Logo Manager</h3><input type="file" @change="handleLogoUpload($event)" class="text-xs font-black uppercase"></div>
+                    <div class="space-y-4"><h3 class="font-black text-rhgnRed uppercase text-xs tracking-widest">News Draft & Publisher</h3><input type="text" x-model="adminItem.title" placeholder="Article Headline" class="w-full p-4 bg-white/5 border border-white/10 rounded-xl"><textarea x-model="adminItem.content" rows="4" placeholder="Draft..." class="w-full p-4 bg-white/5 border border-white/10 rounded-xl"></textarea><input type="file" @change="handleAdminUpload($event)" class="text-xs font-black uppercase"><button @click="saveContent('news')" class="w-full bg-rhgnGreen py-4 rounded-xl font-bold uppercase shadow-2xl">Publish Universally</button></div>
+                </div>
+                <div class="space-y-8"><h3 class="font-black text-rhgnBlue uppercase text-xs tracking-widest">Media Album & Executives</h3><input type="text" x-model="adminItem.name" placeholder="Executive Name or Media Label" class="w-full p-4 bg-white/5 border border-white/10 rounded-xl"><select x-model="adminItem.target" class="w-full p-4 bg-slate-800 border border-white/10 rounded-xl uppercase font-black text-sm"><option value="executives">Target: Council Gallery</option><option value="photos">Target: Media Album</option></select><input type="file" @change="handleAdminUpload($event)" class="text-xs font-black uppercase"><button @click="saveContent(adminItem.target)" class="w-full bg-rhgnBlue py-4 rounded-xl font-bold uppercase shadow-2xl">Upload to Portal</button></div>
+            </div>
+            <div class="mt-20 text-center border-t border-white/10 pt-8"><button @click="clearAllData()" class="text-[10px] text-slate-700 font-black uppercase hover:text-rhgnRed transition underline decoration-dotted">Factory Reset Cache</button></div>
+        </div>
+    </section>
+
+    <!-- 🌍 GLOBAL FOOTER -->
+    <footer class="bg-rhgnDarkBlue text-white py-24 px-6 border-t-8 border-rhgnGreen mt-20">
+        <div class="max-w-7xl mx-auto grid md:grid-cols-4 gap-12 text-center md:text-left">
+            <div class="col-span-2"><div class="flex items-center gap-4 mb-6 justify-center md:justify-start"><img x-show="siteLogo" :src="siteLogo" class="w-16 h-16 object-contain shadow-lg"><h4 class="text-3xl font-black italic uppercase leading-none">The Renewed Hope<br><span class="text-rhgnGreen">Grassroot's Movement</span></h4></div><p class="text-slate-400 font-bold italic max-w-sm mx-auto md:mx-0 opacity-70">Mobilizing Nigeria's 774 Local Government Areas through digital transparency.</p><button @click="accessAdmin()" class="mt-10 text-[10px] font-black text-slate-500 uppercase hover:text-rhgnGreen flex items-center justify-center md:justify-start gap-2 mx-auto md:mx-0 transition tracking-widest"><i class="fa-solid fa-lock text-[8px]"></i> Staff Portal Access</button></div>
+            <div><h5 class="font-black uppercase text-[10px] text-rhgnGreen mb-8 tracking-widest">Navigation</h5><ul class="space-y-4 text-sm font-black uppercase italic"><template x-for="page in menuItems.slice(0,8)"><li><button @click="currentPage = page.id; window.scrollTo(0,0)" x-text="page.title" class="hover:text-rhgnRed transition"></button></li></template></ul></div>
+            <div class="flex flex-col items-center md:items-start"><h5 class="font-black uppercase text-[10px] text-rhgnGreen mb-8 tracking-widest">Connect</h5><div class="flex gap-8 text-4xl"><i class="fa-brands fa-facebook text-rhgnBlue"></i><i class="fa-brands fa-whatsapp text-rhgnGreen"></i><i class="fa-brands fa-x-twitter text-slate-900"></i></div></div>
+        </div>
+        <div class="text-center mt-24 text-[11px] font-black text-slate-600 uppercase tracking-[0.5em] opacity-40">One Nation • Unity & Progress • RHGN 2024</div>
+    </footer>
+
+    <!-- 🧠 MASTER CORE LOGIC -->
+    <script>
+        function siteController() {
+            return {
+                currentPage: 'home', formSubmitted: false, selectedState: '', lgas: [], memberId: '', photoPreview: '', qrCodeUrl: '',
+                lightboxMedia: null, selectedArticle: null, memberCount: 0, siteLogo: null,
+                formData: { name: '', phone: '', email: '', address: '', lga: '', dob: '' },
+                adminItem: { title: '', content: '', image: '', name: '', target: 'executives', type: 'image' },
+                news: [], executives: [], photos: [],
+
+                menuItems: [
+                    { id: 'home', title: 'Home Page', icon: 'fa-solid fa-house' },
+                    { id: 'news', title: 'Media Center', icon: 'fa-solid fa-newspaper' },
+                    { id: 'executives', title: 'Council Gallery', icon: 'fa-solid fa-users-viewfinder' },
+                    { id: 'photos', title: 'Media Album', icon: 'fa-solid fa-camera-retro' },
+                    { id: 'voter', title: 'Voter Hub', icon: 'fa-solid fa-check-to-slot' },
+                    { id: 'membership', title: 'Membership Portal', icon: 'fa-solid fa-id-card' },
+                    { id: 'donate', title: 'Support Movement', icon: 'fa-solid fa-hand-holding-dollar' },
+                    { id: 'contact', title: 'Contact Us', icon: 'fa-solid fa-headset' }
+                ],
+
+                locations: {
+                    "Abia": ["Aba North", "Aba South", "Arochukwu", "Bende", "Ikwuano", "Isiala Ngwa North", "Isiala Ngwa South", "Isuikwuato", "Obingwa", "Ohafia", "Osisioma", "Ugwunagbo", "Ukwa East", "Ukwa West", "Umuahia North", "Umuahia South", "Umu Nneochi"],
+                    "Adamawa": ["Demsa", "Fufure", "Ganye", "Gayuk", "Gombi", "Grie", "Hong", "Jada", "Lamurde", "Madagali", "Maiha", "Mayo Belwa", "Michika", "Mubi North", "Mubi South", "Numan", "Shelleng", "Song", "Toungo", "Yola North", "Yola South"],
+                    "Akwa Ibom": ["Abak", "Eastern Obolo", "Eket", "Esit Eket", "Essien Udim", "Etim Ekpo", "Etinan", "Ibeno", "Ibesikpo Asutan", "Ibiono-Ibom", "Ika", "Ikono", "Ikot Abasi", "Ikot Ekpene", "Ini", "Itu", "Mbo", "Mkpat-Enin", "Nsit-Atai", "Nsit-Ibom", "Nsit-Ubium", "Obot Akara", "Okobo", "Onna", "Oron", "Oruk Anam", "Udung-Uko", "Ukanafun", "Uruan", "Urue-Offong/Oruko", "Uyo"],
+                    "Anambra": ["Aguata", "Anambra East", "Anambra West", "Anaocha", "Awka North", "Awka South", "Ayamelum", "Dunukofia", "Ekwusigo", "Idemili North", "Idemili South", "Ihiala", "Njikoka", "Nnewi North", "Nnewi South", "Ogbaru", "Onitsha North", "Onitsha South", "Orumba North", "Orumba South", "Oyi"],
+                    "Bauchi": ["Alkaleri", "Bauchi", "Bogoro", "Damban", "Darazo", "Dass", "Gamawa", "Ganjuwa", "Giade", "Itas/Gadau", "Jama'are", "Katagum", "Kirfi", "Misau", "Ningi", "Shira", "Tafawa Balewa", "Toro", "Warji", "Zaki"],
+                    "Bayelsa": ["Brass", "Ekeremor", "Kolokuma/Opokuma", "Nembe", "Ogbia", "Sagbama", "Southern Ijaw", "Yenagoa"],
+                    "Benue": ["Agatu", "Apa", "Ado", "Buruku", "Gboko", "Guma", "Gwer East", "Gwer West", "Katsina-Ala", "Konshisha", "Kwande", "Logo", "Makurdi", "Obi", "Ogbadibo", "Ohimini", "Oju", "Okpokwu", "Oturkpo", "Tarka", "Ukum", "Ushongo", "Vandeikya"],
+                    "Borno": ["Abadam", "Askira/Uba", "Bama", "Bayo", "Biu", "Chibok", "Damboa", "Dikwa", "Gubio", "Guzamala", "Gwoza", "Hawul", "Jere", "Kaga", "Kala/Balge", "Konduga", "Kukawa", "Kwaya Kusar", "Mafa", "Magumeri", "Maiduguri", "Marte", "Mobbar", "Monguno", "Ngala", "Nganzai", "Shani"],
+                    "Cross River": ["Abi", "Akamkpa", "Akpabuyo", "Bakassi", "Bekwarra", "Biase", "Boki", "Calabar Municipal", "Calabar South", "Etung", "Ikom", "Obanliku", "Obubra", "Obudu", "Odukpani", "Ogoja", "Yakuur", "Yala"],
+                    "Delta": ["Aniocha North", "Aniocha South", "Bomadi", "Burutu", "Ethiope East", "Ethiope West", "Ika North East", "Ika South", "Isoko North", "Isoko South", "Ndokwa East", "Ndokwa West", "Okpe", "Oshimili North", "Oshimili South", "Patani", "Sapele", "Udu", "Ughelli North", "Ughelli South", "Ukwuani", "Uvwie", "Warri North", "Warri South", "Warri South West"],
+                    "Ebonyi": ["Abakaliki", "Afikpo North", "Afikpo South", "Ebonyi", "Ezza North", "Ezza South", "Ikwo", "Ishielu", "Ivo", "Izzi", "Ohaozara", "Ohaukwu", "Onicha"],
+                    "Edo": ["Akoko-Edo", "Egor", "Esan Central", "Esan North-East", "Esan South-East", "Esan West", "Etsako Central", "Etsako East", "Etsako West", "Igueben", "Ikpoba Okha", "Orhionmwon", "Oredo", "Ovia North-East", "Ovia South-West", "Owan East", "Owan West", "Uhunmwonde"],
+                    "Ekiti": ["Ado Ekiti", "Efon", "Ekiti East", "Ekiti South-West", "Ekiti West", "Emure", "Gbonyin", "Ido Osi", "Ijero", "Ikere", "Ikole", "Ilejemeje", "Irepodun/Ifelodun", "Ise/Orun", "Moba", "Oye"],
+                    "Enugu": ["Aninri", "Awgu", "Enugu East", "Enugu North", "Enugu South", "Ezeagu", "Igbo Etiti", "Igbo Eze North", "Igbo Eze South", "Isi Uzo", "Ikanu East", "Ikanu West", "Nsukka", "Oji River", "Udenu", "Udi", "Uzo-Uwani"],
+                    "FCT": ["Abaji", "Bwari", "Gwagwalada", "Kuje", "Kwali", "Municipal Area Council"],
+                    "Gombe": ["Akko", "Balanga", "Billiri", "Dukku", "Funakaye", "Gombe", "Kaltungo", "Kwami", "Nafada", "Shongom", "Yamaltu/Deba"],
+                    "Imo": ["Aboh Mbaise", "Ahiazu Mbaise", "Ehime Mbano", "Ezinihitte", "Ideato North", "Ideato South", "Ihitte/Uboma", "Ikeduru", "Isiala Mbano", "Isu", "Mbaitoli", "Ngor Okpala", "Njaba", "Nkwerre", "Nwangele", "Obowo", "Oguta", "Ohaji/Egbema", "Okigwe", "Orlu", "Orsu", "Oru East", "Oru West", "Owerri Municipal", "Owerri North", "Owerri South", "Onuimo"],
+                    "Jigawa": ["Auyo", "Babura", "Biriniwa", "Birnin Kudu", "Buji", "Dutse", "Gagarawa", "Garki", "Gumel", "Guri", "Gwaram", "Gwiwa", "Hadejia", "Jahun", "Kafin Hausa", "Kazaure", "Kiri Kasama", "Kiyawa", "Kaugama", "Maigatari", "Malam Madori", "Miga", "Ringim", "Roni", "Sule Tankarkar", "Taura", "Yankwashi"],
+                    "Kaduna": ["Birnin Gwari", "Chikun", "Giwa", "Igabi", "Ikara", "Jaba", "Jema'a", "Kachia", "Kaduna North", "Kaduna South", "Kajuru", "Kaura", "Kauru", "Kubau", "Kudan", "Lere", "Makarfi", "Sabon Gari", "Sanga", "Soba", "Zangon Kataf", "Zaria"],
+                    "Kano": ["Ajingi", "Albasu", "Bagwai", "Bebeji", "Bichi", "Bunkure", "Dala", "Dambatta", "Dawakin Kudu", "Dawakin Tofa", "Doguwa", "Fagge", "Gabasawa", "Garko", "Garun Mallam", "Gaya", "Gezawa", "Gwale", "Gwarzo", "Kabo", "Kano Municipal", "Karaye", "Kibiya", "Kiru", "Kumbotso", "Kunchi", "Kura", "Madobi", "Makoda", "Minjibir", "Nasarawa", "Rano", "Rimin Gado", "Rogo", "Shanono", "Sumaila", "Takai", "Tarauni", "Tofa", "Tsanyawa", "Tudun Wada", "Ungogo", "Warawa", "Wudil"],
+                    "Katsina": ["Bakori", "Batagarawa", "Batsari", "Baure", "Bindawa", "Charanchi", "Dandume", "Danja", "Dan Musa", "Daura", "Dutsi", "Dutsin Ma", "Faskari", "Funtua", "Ingawa", "Jibia", "Kafur", "Kaita", "Kankara", "Kankia", "Katsina", "Kurfi", "Kusada", "Mai'Adua", "Malumfashi", "Mani", "Mashi", "Matazu", "Musawa", "Rimi", "Sabuwa", "Safana", "Sandamu", "Zango"],
+                    "Kebbi": ["Aleiro", "Arewa Dandi", "Argungu", "Augie", "Bagudo", "Birnin Kebbi", "Bunza", "Dandi", "Fakai", "Gwandu", "Jega", "Kalgo", "Koko/Besse", "Maiyama", "Ngaski", "Sakaba", "Shanga", "Suru", "Wasagu/Danko", "Yauri", "Zuru"],
+                    "Kogi": ["Adavi", "Ajaokuta", "Ankpa", "Bassa", "Dekina", "Ibaji", "Idah", "Igalamela Odolu", "Ijumu", "Kabba/Bunu", "Kogi", "Lokoja", "Mopa Muro", "Ofu", "Ogori/Magongo", "Okehi", "Okene", "Olamaboro", "Omala", "Yagba East", "Yagba West"],
+                    "Kwara": ["Asa", "Baruten", "Edu", "Ekiti", "Ifelodun", "Ilorin East", "Ilorin South", "Ilorin West", "Irepodun", "Isin", "Kaiama", "Moro", "Offa", "Oke Ero", "Oyun", "Pategi"],
+                    "Lagos": ["Agege", "Ajeromi-Ifelodun", "Alimosho", "Amuwo-Odofin", "Apapa", "Badagry", "Epe", "Eti Osa", "Ibeju-Lekki", "Ifako-Ijaiye", "Ikeja", "Ikorodu", "Kosofe", "Lagos Island", "Lagos Mainland", "Mushin", "Ojo", "Oshodi-Isolo", "Shomolu", "Surulere"],
+                    "Nasarawa": ["Akwanga", "Awe", "Doma", "Karu", "Keana", "Keffi", "Kokona", "Lafia", "Nasarawa", "Nasarawa Egon", "Obi", "Toto", "Wamba"],
+                    "Niger": ["Agaie", "Agwara", "Bida", "Borgu", "Bosso", "Chanchaga", "Edati", "Gbako", "Gurara", "Katcha", "Kontagora", "Lapai", "Lavun", "Magama", "Mariga", "Mashegu", "Mokwa", "Moya", "Paikoro", "Rafi", "Rijau", "Shiroro", "Suleja", "Tafa", "Wushishi"],
+                    "Ogun": ["Abeokuta North", "Abeokuta South", "Ado-Odo/Ota", "Ewekoro", "Ifo", "Ijebu East", "Ijebu North", "Ijebu North East", "Ijebu Ode", "Ikenne", "Imeko Afon", "Ipokia", "Obafemi Owode", "Odeda", "Odogbolu", "Ogun Waterside", "Remo North", "Shagamu", "Yewa North", "Yewa South"],
+                    "Ondo": ["Akoko North-East", "Akoko North-West", "Akoko South-West", "Akoko South-East", "Akure North", "Akure South", "Ese Odo", "Idanre", "Ifedore", "Ilaje", "Ile Oluji/Okeigbo", "Irele", "Odigbo", "Okitipupa", "Ondo East", "Ondo West", "Ose", "Owo"],
+                    "Osun": ["Atakunmosa East", "Atakunmosa West", "Aiyedaade", "Aiyedire", "Boluwaduro", "Boripe", "Ede North", "Ede South", "Ife Central", "Ife East", "Ife North", "Ife South", "Egbedore", "Ejigbo", "Ifedayo", "Ifelodun", "Ila", "Ilesa North", "Ilesa South", "Irepodun", "Irewole", "Isokan", "Iwo", "Obokun", "Odo Otin", "Ola Oluwa", "Olorunda", "Oriade", "Orolu", "Osogbo"],
+                    "Oyo": ["Afijio", "Akinyele", "Atiba", "Atisbo", "Egbeda", "Ibadan North", "Ibadan North-East", "Ibadan North-West", "Ibadan South-East", "Ibadan South-West", "Ibarapa Central", "Ibarapa East", "Ibarapa North", "Ido", "Irepo", "Iseyin", "Itesiwaju", "Iwajowa", "Kajola", "Lagelu", "Ogbomosho North", "Ogbomosho South", "Ogo Oluwa", "Olorunsogo", "Oluyole", "Ona Ara", "Orelope", "Ori Ire", "Oyo East", "Oyo West", "Saki East", "Saki West", "Surulere"],
+                    "Plateau": ["Bokkos", "Barkin Ladi", "Bassa", "Jos East", "Jos North", "Jos South", "Kanam", "Kanke", "Langtang North", "Langtang South", "Mangu", "Mikang", "Pankshin", "Qua'an Pan", "Riyom", "Shendam", "Wase"],
+                    "Rivers": ["Abua/Odual", "Ahoada East", "Ahoada West", "Akuku-Toru", "Andoni", "Asari-Toru", "Bonny", "Degema", "Eleme", "Emuoha", "Etche", "Gokana", "Ikwerre", "Oyigbo", "Khana", "Obio/Akpor", "Ogba/Egbema/Ndoni", "Ogu/Bolo", "Okrika", "Omuma", "Opobo/Nkoro", "Portharcourt", "Tai"],
+                    "Sokoto": ["Binji", "Bodinga", "Dange Shuni", "Gada", "Goronyo", "Gudu", "Gwadabawa", "Illela", "Isa", "Kebbe", "Kware", "Rabah", "Sabon Birni", "Shagari", "Silame", "Sokoto North", "Sokoto South", "Tambuwal", "Tangaza", "Tureta", "Wamako", "Wurno", "Yabo"],
+                    "Taraba": ["Ardo Kola", "Bali", "Donga", "Gashaka", "Gassol", "Ibi", "Jalingo", "Karim Lamido", "Kumi", "Lau", "Sardauna", "Takum", "Ussa", "Wukari", "Yorro", "Zing"],
+                    "Yobe": ["Bade", "Bursari", "Damaturu", "Fika", "Fune", "Geidam", "Gujba", "Gulani", "Jakusko", "Karasuwa", "Machina", "Nangere", "Nguru", "Potiskum", "Tarmuwa", "Yunusari", "Yusufari"],
+                    "Zamfara": ["Anka", "Bakura", "Birnin Magaji/Kiyaw", "Bukkuyum", "Bungudu", "Gummi", "Gusau", "Kaura Namoda", "Maradun", "Maru", "Shinkafi", "Talata Mafara", "Chafe", "Zurmi"]
+                },
+
+                initData() {
+                    this.news = JSON.parse(localStorage.getItem('rhgn_news')) || [];
+                    this.executives = JSON.parse(localStorage.getItem('rhgn_executives')) || [];
+                    this.photos = JSON.parse(localStorage.getItem('rhgn_photos')) || [];
+                    // Reset or initialize counter to 0 if not set
+                    this.memberCount = parseInt(localStorage.getItem('reg_total')) || 0;
+                    this.siteLogo = localStorage.getItem('site_master_logo');
+                    
+                    window.handleRegistration = () => {
+                        this.memberId = 'T-RHGM-' + Math.floor(Math.random() * 899999 + 100000);
+                        this.qrCodeUrl = `https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=${this.memberId}`;
+                        this.memberCount++;
+                        localStorage.setItem('reg_total', this.memberCount);
+                        this.formSubmitted = true;
+                    };
+                },
+
+                accessAdmin() {
+                    let pin = prompt("Enter Security PIN:");
+                    if(pin === "2027") { this.currentPage = 'admin'; window.scrollTo(0,0); } else { alert("Access Denied."); }
+                },
+
+                updateLGAs() { this.lgas = this.locations[this.selectedState] || []; },
+                
+                handleFileUpload(e) { 
+                    const reader = new FileReader(); 
+                    reader.onload = (event) => { this.photoPreview = event.target.result; }; 
+                    reader.readAsDataURL(e.target.files[0]); 
+                },
+                
+                handleLogoUpload(e) {
+                    const reader = new FileReader();
+                    reader.onload = (event) => { this.siteLogo = event.target.result; localStorage.setItem('site_master_logo', this.siteLogo); alert("Logo updated universally!"); };
+                    reader.readAsDataURL(e.target.files[0]);
+                },
+
+                handleAdminUpload(e) { 
+                    const file = e.target.files[0];
+                    const reader = new FileReader();
+                    this.adminItem.type = file.type.includes('video') ? 'video' : 'image';
+                    reader.onload = (event) => { this.adminItem.image = event.target.result; }; 
+                    reader.readAsDataURL(file); 
+                },
+
+                saveContent(type) {
+                    if(!this.adminItem.image) return alert("Select media first.");
+                    const item = { id: Date.now(), title: this.adminItem.title, content: this.adminItem.content, image: this.adminItem.image, name: this.adminItem.name, type: this.adminItem.type };
+                    this[type].unshift(item);
+                    localStorage.setItem(`rhgn_${type}`, JSON.stringify(this[type]));
+                    alert("Published Universally across Home and specific Sections!");
+                    this.adminItem = { title: '', content: '', image: '', name: '', target: 'executives', type: 'image' };
+                },
+
+                openMedia(item) { this.lightboxMedia = { url: item.image, type: item.type }; },
+
+                downloadCard() {
+                    const card = document.getElementById("membershipCard");
+                    html2canvas(card, { useCORS: true, scale: 5, allowTaint: false }).then(canvas => {
+                        const link = document.createElement('a');
+                        link.download = `T-RHGM-ID-${this.formData.name.toUpperCase()}.png`;
+                        link.href = canvas.toDataURL("image/png");
+                        link.click();
+                    });
+                },
+                
+                clearAllData() { if(confirm("Factory Reset System Media?")) { localStorage.clear(); window.location.reload(); } }
+            }
+        }
+    </script>
+</body>
+</html>
